@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Contatos – Clínicas e Médicos</title>
+<meta name="claude:search" content="Aplicativo para celular e tablet que lê uma planilha Excel de médicos e agrupa os contatos por clínica, a partir dos telefones que se repetem. Tem busca por nome, clínica, telefone ou especialidade, médicos em ordem alfabética e uma caixa de marcar para o que já foi feito. Parece uma lista de tarefas por cartões, como um checklist de ligações.">
+<style>
+  :root{
+    --bg:#f3f5f7; --card:#fff; --ink:#1b2430; --muted:#5d6b7a; --line:#e1e6eb;
+    --accent:#0f766e; --accent-ink:#fff; --accent-soft:#e3f3f1;
+    --done:#15803d; --done-soft:#eaf7ee; --warn:#b45309;
+    --radius:14px;
+  }
+  :root{--wa-bg:#dcf8e6; --wa-ink:#14532d; --mark:#fde68a; color-scheme:light}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme=light]){
+      --bg:#11161c; --card:#1a2129; --ink:#e8edf2; --muted:#9aa8b6; --line:#2a333d;
+      --accent:#2dd4bf; --accent-ink:#06201d; --accent-soft:#16302d;
+      --done:#4ade80; --done-soft:#15291c; --warn:#f59e0b;
+      --wa-bg:#163a24; --wa-ink:#bbf7d0; --mark:#854d0e; color-scheme:dark;
+    }
+  }
+  :root[data-theme=dark]{
+    --bg:#11161c; --card:#1a2129; --ink:#e8edf2; --muted:#9aa8b6; --line:#2a333d;
+    --accent:#2dd4bf; --accent-ink:#06201d; --accent-soft:#16302d;
+    --done:#4ade80; --done-soft:#15291c; --warn:#f59e0b;
+    --wa-bg:#163a24; --wa-ink:#bbf7d0; --mark:#854d0e; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .hidden{display:none!important}
+
+  /* Cabeçalho fixo */
+  header{background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 0}
+  .sbar{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 14px;border-bottom:1px solid var(--line);
+    padding-top:max(10px, env(safe-area-inset-top))}
+  .wrap{max-width:1180px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:10px}
+  .top h1{font-size:20px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{border:1px solid var(--line);background:var(--card);border-radius:12px;
+    min-width:46px;height:46px;padding:0 12px;font-size:16px;font-weight:600}
+  .progress{margin-top:8px;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted)}
+  .bar{flex:1;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--done);transition:width .2s}
+  .progress b{color:var(--ink)}
+  .search{position:relative}
+  .search input{width:100%;height:52px;border-radius:12px;border:2px solid var(--line);
+    background:var(--card);padding:0 48px 0 16px;font-size:18px;outline:none}
+  .search input:focus{border-color:var(--accent)}
+  .search .clear{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;
+    background:transparent;font-size:22px;color:var(--muted)}
+  .filters{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:99px;
+    height:42px;padding:0 16px;font-size:16px}
+  .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  .filters select{height:42px;border-radius:99px;border:1px solid var(--line);
+    background:var(--card);padding:0 12px;font-size:16px;max-width:100%}
+  .count{font-size:14px;color:var(--muted);margin-left:auto}
+
+  /* Menu */
+  .menu{position:fixed;right:14px;top:calc(60px + env(safe-area-inset-top));background:var(--card);border:1px solid var(--line);
+    border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;z-index:20;min-width:250px}
+  .menu button{display:block;width:100%;text-align:left;border:0;background:transparent;
+    padding:14px 14px;border-radius:10px;font-size:17px}
+  .menu button:active,.menu button:hover{background:var(--accent-soft)}
+  .menu .danger{color:#c2410c}
+  .menu small{display:block;padding:8px 14px 6px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:4px}
+
+  main{padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+  .grid{display:grid;gap:14px;grid-template-columns:1fr;align-items:start}
+  @media (min-width:860px){.grid{grid-template-columns:1fr 1fr}}
+
+  /* Tela inicial */
+  .empty{max-width:560px;margin:8vh auto 0;text-align:center;padding:0 8px}
+  .empty h2{font-size:24px;margin:0 0 8px}
+  .empty p{color:var(--muted);margin:0 0 22px}
+  .big{display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    background:var(--accent);color:var(--accent-ink);border:0;border-radius:14px;
+    height:58px;padding:0 26px;font-size:19px;font-weight:700}
+  .steps{text-align:left;margin:28px auto 0;color:var(--muted);font-size:16px;padding-left:22px}
+  .steps li{margin:6px 0}
+  .msg{margin:16px auto 0;max-width:560px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);font-size:16px}
+  .msg.err{background:#fde8e1;color:#7c2d12}
+
+  /* Cartão da clínica */
+  .clinic{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .clinic.all-done{border-color:var(--done)}
+  .chead{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+  .crow{display:flex;align-items:flex-start;gap:10px}
+  .cname{flex:1;min-width:0}
+  .cname h3{margin:0;font-size:19px;line-height:1.25}
+  .cname .city{font-size:14px;color:var(--muted);margin-top:2px}
+  .rename{border:0;background:transparent;color:var(--muted);font-size:15px;padding:2px 6px;margin-left:2px;vertical-align:1px}
+  .badge{flex:none;font-size:15px;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--line)}
+  .clinic.all-done .badge{background:var(--done);color:#fff}
+  .cphones{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+  .tel{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:10px;
+    background:var(--accent-soft);color:var(--ink);text-decoration:none;font-weight:600;font-size:16px;white-space:nowrap}
+  .tel.wa{background:var(--wa-bg);color:var(--wa-ink)}
+  .allbtn{margin-left:auto;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:15px}
+
+  /* Médico */
+  .doc{border-top:1px solid var(--line)}
+  .doc:first-of-type{border-top:0}
+  .dmain{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px}
+  .chk{flex:none;width:44px;height:44px;border-radius:12px;border:2.5px solid var(--muted);
+    background:transparent;display:grid;place-items:center;padding:0}
+  .chk svg{width:26px;height:26px;opacity:0}
+  .doc.done .chk{background:var(--done);border-color:var(--done)}
+  .doc.done .chk svg{opacity:1}
+  .dinfo{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:4px 0}
+  .dname{font-weight:650;font-size:18px;line-height:1.25}
+  .dsub{font-size:14.5px;color:var(--muted);margin-top:2px}
+  .doc.done{background:var(--done-soft)}
+  .doc.done .dname{color:var(--done)}
+  .when{font-size:13px;color:var(--done);font-weight:600}
+  .more{flex:none;width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:20px;transition:transform .15s}
+  .doc.open .more{transform:rotate(180deg)}
+  .details{display:none;padding:0 14px 14px 68px;font-size:16px}
+  .doc.open .details{display:block}
+  .details .phones{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .details .label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:8px 0 2px}
+  .details .obs{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:8px 10px}
+  .showall{display:block;width:100%;border:0;border-top:1px dashed var(--line);background:transparent;
+    padding:12px;color:var(--accent);font-weight:600;font-size:15px}
+  mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+  .sync{font-size:13px;color:var(--muted);margin-top:4px}
+  .sync.ok{color:var(--done)}
+  .dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
+  .dlg .box{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;width:100%;max-width:440px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .dlg p{margin:0 0 14px;white-space:pre-line;font-size:17px}
+  .dlg input{width:100%;height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-size:17px;margin-bottom:14px}
+  .dlg input:focus{outline:none;border-color:var(--accent)}
+  .dlg .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  .dlg button{height:46px;border-radius:12px;padding:0 16px;font-size:16px;border:1px solid var(--line);background:var(--card)}
+  .dlg button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+  .dlg button.dng{background:#c2410c;color:#fff;border-color:#c2410c;font-weight:700}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .none{text-align:center;color:var(--muted);padding:40px 10px}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:16px;z-index:30;
+    box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw}
+</style>
+</head>
+<body>
+<header id="hdr" class="hidden">
+  <div class="wrap">
+    <div class="top">
+      <h1>Contatos – Clínicas</h1>
+      <button class="iconbtn" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu ▾</button>
+    </div>
+    <div class="progress"><div class="bar"><i id="barFill"></i></div><span><b id="doneN">0</b> de <b id="totalN">0</b> feitos</span></div>
+    <div class="sync" id="sync"></div>
+    <div class="filters">
+      <button class="chip" data-f="all" aria-pressed="true">Todos</button>
+      <button class="chip" data-f="todo" aria-pressed="false">Pendentes</button>
+      <button class="chip" data-f="done" aria-pressed="false">Feitos</button>
+      <select id="city" aria-label="Cidade"><option value="">Todas as cidades</option></select>
+      <span class="count" id="countTxt"></span>
+    </div>
+  </div>
+</header>
+<div id="sbar" class="sbar hidden">
+  <div class="wrap search">
+    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Buscar médico, clínica, telefone…">
+    <button class="clear hidden" id="clearQ" aria-label="Limpar busca">✕</button>
+  </div>
+</div>
+  <div class="menu hidden" id="menu" role="menu">
+    <button data-act="load">📂 Carregar outra planilha</button>
+    <button data-act="export">⬇️ Exportar marcações (CSV)</button>
+    <button data-act="expand">↕️ Abrir/fechar todos os detalhes</button>
+    <button data-act="reset" class="danger">🗑️ Limpar todas as marcações</button>
+    <small id="fileInfo"></small>
+  </div>
+
+<main class="wrap">
+  <section id="empty" class="empty">
+    <h2>Contatos de clínicas e médicos</h2>
+    <p>Carregue a planilha Excel do relatório para começar.</p>
+    <button class="big" id="loadBtn">📂 Carregar planilha (.xlsx)</button>
+    <div id="loadMsg"></div>
+    <ol class="steps">
+      <li>Os médicos são agrupados por clínica conforme os telefones que se repetem.</li>
+      <li>Dentro de cada clínica, os médicos ficam em ordem alfabética.</li>
+      <li>Toque no quadrado para marcar o contato como feito. As marcações ficam salvas neste aparelho.</li>
+    </ol>
+  </section>
+  <div id="list" class="grid"></div>
+  <div id="none" class="none hidden">Nenhum resultado para esta busca.</div>
+</main>
+<div id="dlg" class="dlg hidden" role="dialog" aria-modal="true">
+  <div class="box"><p id="dlgMsg"></p><input id="dlgIn" class="hidden" autocomplete="off"><div class="btns" id="dlgBtns"></div></div>
+</div>
+<input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+
+<script>
+"use strict";
+/* ============ Armazenamento local ============ */
+const LS = { data: "lene.data.v1", checks: "lene.checks.v1", names: "lene.clinicNames.v1" };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast("Não foi possível salvar neste aparelho."); } };
+
+let DATA = load(LS.data, null);        // {fileName, loadedAt, doctors:[...]}
+let CHECKS = load(LS.checks, {});      // {doctorId: timestampMs}
+let NAMES = load(LS.names, {});        // {clinicKey: "Nome escolhido"}
+let CLINICS = [];                      // calculado a partir de DATA
+let filter = "all", city = "", query = "";
+const expandedClinics = new Set();
+
+/* ============ Utilidades ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
+const SMALL = new Set(["da", "de", "do", "das", "dos", "e", "di", "du", "van", "von"]);
+function titleCase(s) {
+  return String(s ?? "").trim().toLowerCase().split(/\s+/).map((w, i) =>
+    (i > 0 && SMALL.has(w)) ? w : w.replace(/(^|[-'’(\/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  ).join(" ");
+}
+function fmtPhone(d) { return d.length === 9 ? d.slice(0, 5) + "-" + d.slice(5) : d.slice(0, 4) + "-" + d.slice(4); }
+const isMobile = d => d.length === 9 && d[0] === "9";
+function fmtWhen(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+let toastT;
+function toast(msg) {
+  let el = $(".toast"); if (!el) { el = document.createElement("div"); el.className = "toast"; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.remove("hidden");
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.add("hidden"), 2600);
+}
+
+/* Extrai telefones (DDD 51 implícito) de um texto livre.
+   Junta blocos de dígitos separados por um único espaço, ponto ou hífen até formar 8 ou 9 dígitos. */
+function extractPhones(text) {
+  const out = [];
+  if (text == null) return out;
+  const s = String(text);
+  const re = /\d+/g; let m, acc = "", lastEnd = -1;
+  const push = d => {
+    if (d.length === 8 && /[6-9]/.test(d[0])) d = "9" + d;   // celular antigo de 8 dígitos
+    if ((d.length === 8 || d.length === 9) && !out.includes(d)) out.push(d);
+  };
+  while ((m = re.exec(s))) {
+    const g = m[0];
+    const gap = lastEnd < 0 ? "" : s.slice(lastEnd, m.index);
+    if (acc && !/^[\s.\-]?$/.test(gap)) acc = "";
+    lastEnd = m.index + g.length;
+    if (!acc && /^(0?51|55)$/.test(g)) continue;              // DDD / código do país
+    acc += g;
+    if (acc.length >= 8) {
+      if (acc.length <= 9) push(acc);
+      else if ((acc.length === 10 || acc.length === 11) && acc.startsWith("51")) push(acc.slice(2));
+      acc = "";
+    }
+  }
+  return out;
+}
+
+/* ============ Leitura do .xlsx (sem bibliotecas externas) ============ */
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("O arquivo não parece ser uma planilha .xlsx.");
+  const n = dv.getUint16(eocd + 10, true); let off = dv.getUint32(eocd + 16, true);
+  const files = {};
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
+    const nl = dv.getUint16(off + 28, true), el = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = td.decode(u8.subarray(off + 46, off + 46 + nl));
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    files[name] = { method, data: u8.subarray(start, start + csize) };
+    off += 46 + nl + el + cl;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    if (f.method === 0) return td.decode(f.data);
+    if (typeof DecompressionStream === "undefined") throw new Error("Este navegador é antigo demais. Atualize o Chrome/Safari.");
+    const stream = new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  };
+}
+const xml = t => new DOMParser().parseFromString(t, "application/xml");
+const tags = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+function colIndex(ref) { let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; }
+
+async function readWorkbook(buf) {
+  const get = await unzip(buf);
+  const sst = [];
+  const sstTxt = await get("xl/sharedStrings.xml");
+  if (sstTxt) for (const si of tags(xml(sstTxt), "si"))
+    sst.push(tags(si, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join(""));
+  const wb = xml(await get("xl/workbook.xml"));
+  const rels = {};
+  for (const r of tags(xml(await get("xl/_rels/workbook.xml.rels")), "Relationship")) rels[r.getAttribute("Id")] = r.getAttribute("Target");
+  const sheets = tags(wb, "sheet").map(s => {
+    const rid = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    let target = rels[rid] || ""; target = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
+    return { name: s.getAttribute("name"), path: target };
+  });
+  async function rowsOf(sheet) {
+    const doc = xml(await get(sheet.path) || "<x/>");
+    const rows = [];
+    for (const row of tags(doc, "row")) {
+      const arr = [];
+      for (const c of tags(row, "c")) {
+        const t = c.getAttribute("t"), v = tags(c, "v")[0], ref = c.getAttribute("r");
+        let val = null;
+        if (t === "s") val = v ? sst[+v.textContent] : null;
+        else if (t === "inlineStr") val = tags(c, "t").map(x => x.textContent).join("");
+        else if (t === "b") val = v ? v.textContent === "1" : null;
+        else if (v) val = (t === "str" || t === "e") ? v.textContent : (isNaN(+v.textContent) ? v.textContent : +v.textContent);
+        if (ref) arr[colIndex(ref)] = val; else arr.push(val);
+      }
+      rows[(+row.getAttribute("r") || rows.length + 1) - 1] = arr;
+    }
+    return rows;
+  }
+  return { sheets, rowsOf };
+}
+
+/* Encontra a aba e as colunas pelos títulos (COOPERADO, TELEFONE, ...) */
+async function parseDoctors(buf) {
+  const { sheets, rowsOf } = await readWorkbook(buf);
+  const ordered = [...sheets].sort((a, b) => (/medic/i.test(norm(b.name)) ? 1 : 0) - (/medic/i.test(norm(a.name)) ? 1 : 0));
+  for (const sh of ordered) {
+    const rows = await rowsOf(sh);
+    for (let h = 0; h < Math.min(rows.length, 40); h++) {
+      const head = (rows[h] || []).map(x => norm(x).toUpperCase());
+      const find = fn => head.findIndex(x => x && fn(x));
+      const col = {
+        nome: find(x => x === "COOPERADO" || x === "MEDICO" || x === "NOME"),
+        tel: find(x => x.startsWith("TELEFONE")),
+      };
+      if (col.nome < 0 || col.tel < 0) continue;
+      Object.assign(col, {
+        rda: find(x => x === "RDA"),
+        esp: find(x => x.startsWith("ESPECIALIDADE")),
+        cidade: find(x => x.startsWith("CIDADE")),
+        obs: find(x => x.startsWith("OBS. FIXAS") || x.startsWith("OBS FIXAS")),
+        wa: find(x => x === "WHATSAPP"),
+        obsMes: find(x => x.startsWith("OBSERVACAO")),
+      });
+      const cell = (r, k) => col[k] >= 0 ? r[col[k]] : null;
+      const str = v => v == null ? "" : (typeof v === "boolean" ? "" : String(v).trim());
+      const doctors = [], seen = new Set();
+      for (let i = h + 1; i < rows.length; i++) {
+        const r = rows[i]; if (!r) continue;
+        const nome = str(cell(r, "nome")); if (!nome) continue;
+        const rda = str(cell(r, "rda"));
+        let id = rda ? "rda:" + rda : "n:" + norm(nome);
+        while (seen.has(id)) id += "+"; seen.add(id);
+        doctors.push({
+          id, rda, nome, esp: str(cell(r, "esp")), cidade: str(cell(r, "cidade")),
+          tel: str(cell(r, "tel")), wa: str(cell(r, "wa")), obs: str(cell(r, "obs")), obsMes: str(cell(r, "obsMes")),
+        });
+      }
+      if (doctors.length) return { sheet: sh.name, doctors };
+    }
+  }
+  throw new Error("Não encontrei a aba com as colunas COOPERADO e TELEFONE.");
+}
+
+/* ============ Agrupamento por clínica (telefones repetidos) ============ */
+function buildClinics(doctors) {
+  const count = new Map();
+  for (const d of doctors) {
+    d.groupPhones = extractPhones(d.tel);
+    d.allPhones = [...new Set([...d.groupPhones, ...extractPhones(d.wa), ...extractPhones(d.obs)])];
+    d.waPhones = [...new Set([...extractPhones(d.wa), ...extractPhones((d.obs.match(/whats?app[^\n]*/gi) || []).join(" "))])];
+    for (const p of d.groupPhones) count.set(p, (count.get(p) || 0) + 1);
+  }
+  // 1) cada médico vai para o telefone dele que mais se repete na planilha
+  const groups = new Map();
+  for (const d of doctors) {
+    // desempate fixo (não depende da ordem em que os números foram digitados)
+    let best = null;
+    for (const p of d.groupPhones)
+      if (!best || count.get(p) > count.get(best) || (count.get(p) === count.get(best) && p < best)) best = p;
+    const key = best && count.get(best) > 1 ? best : "solo:" + d.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(d);
+  }
+  // 2) médico que ficou sozinho, mas cujo telefone aparece em outra clínica, entra nela
+  for (const [key, list] of [...groups]) {
+    if (list.length !== 1 || !groups.has(key)) continue;
+    const d = list[0]; let target = null, score = 0;
+    for (const [k2, l2] of groups) {
+      if (k2 === key) continue;
+      const s = l2.filter(o => o.groupPhones.some(p => d.groupPhones.includes(p))).length;
+      if (s > score) { score = s; target = k2; }
+    }
+    if (target) { groups.get(target).push(d); groups.delete(key); }
+  }
+  const clinics = [];
+  for (const [key, docs] of groups) {
+    docs.sort((a, b) => collator.compare(a.nome, b.nome));
+    const pc = new Map();
+    for (const d of docs) for (const p of d.groupPhones) pc.set(p, (pc.get(p) || 0) + 1);
+    let phones = [...pc].filter(([, n]) => docs.length === 1 || n > 1).sort((a, b) => b[1] - a[1]).map(([p]) => p);
+    if (!phones.length) phones = [...pc.keys()];
+    const named = docs.map(d => (d.tel.match(/cl[ií]nica[^\n\d]*/i) || [])[0]).find(Boolean);
+    const cities = [...new Set(docs.map(d => d.cidade).filter(Boolean))];
+    const auto = named ? titleCase(named) : (docs.length > 1 ? "Clínica " + (phones[0] ? fmtPhone(phones[0]) : "") : "Consultório " + titleCase(docs[0].nome).split(" ")[0]);
+    const searchKey = norm([auto, cities.join(" "), phones.join(" ")].join(" "));
+    clinics.push({ key, docs, phones, cities, auto, single: docs.length === 1, searchKey });
+  }
+  clinics.sort((a, b) => collator.compare(a.cities[0] || "", b.cities[0] || "") || (b.docs.length > 1) - (a.docs.length > 1) || collator.compare(a.docs[0].nome, b.docs[0].nome));
+  return clinics;
+}
+const clinicName = c => NAMES[c.key] || c.auto;
+
+/* ============ Desenho da tela ============ */
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function hl(text, q) {
+  const t = String(text ?? "");
+  if (!q) return esc(t);
+  const n = norm(t); const i = n.indexOf(q);
+  // a normalização preserva o tamanho do texto para letras latinas comuns
+  if (i < 0 || n.length !== t.length) return esc(t);
+  return esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length));
+}
+function telLinks(phones, waSet) {
+  return phones.map(p => {
+    let h = `<a class="tel" href="tel:+5551${p}">📞 ${fmtPhone(p)}</a>`;
+    if (isMobile(p) && (!waSet || waSet.has(p))) h += `<a class="tel wa" href="https://wa.me/5551${p}" target="_blank" rel="noopener">WhatsApp</a>`;
+    return h;
+  }).join("");
+}
+
+function docMatches(d, q, qDigits) {
+  if (!q) return true;
+  if (d._s === undefined) d._s = norm([d.nome, titleCase(d.nome), d.esp, d.cidade, d.rda, d.obs].join(" "));
+  if (d._s.includes(q)) return true;
+  return qDigits.length >= 3 && d.allPhones.some(p => p.includes(qDigits));
+}
+function statusOk(d) {
+  const done = !!CHECKS[d.id];
+  return filter === "all" || (filter === "done" ? done : !done);
+}
+
+function render() {
+  const list = $("#list");
+  if (!DATA) { $("#hdr").classList.add("hidden"); $("#sbar").classList.add("hidden"); $("#empty").classList.remove("hidden"); list.innerHTML = ""; $("#none").classList.add("hidden"); return; }
+  $("#hdr").classList.remove("hidden"); $("#sbar").classList.remove("hidden"); $("#empty").classList.add("hidden");
+  const q = norm(query), qDigits = query.replace(/\D/g, "");
+  let html = "", shownDocs = 0, shownClinics = 0;
+  for (const c of CLINICS) {
+    if (city && !c.cities.includes(city)) continue;
+    const clinicHit = q && (norm(clinicName(c)).includes(q) || c.searchKey.includes(q) || (qDigits.length >= 3 && c.phones.some(p => p.includes(qDigits))));
+    const byStatus = c.docs.filter(statusOk);
+    let docs = (!q || clinicHit) ? byStatus : byStatus.filter(d => docMatches(d, q, qDigits));
+    if (!docs.length) continue;
+    const hiddenN = byStatus.length - docs.length;
+    if (hiddenN > 0 && expandedClinics.has(c.key)) docs = byStatus;
+    shownClinics++; shownDocs += docs.length;
+    html += clinicHTML(c, docs, q, hiddenN > 0 && !expandedClinics.has(c.key) ? hiddenN : 0);
+  }
+  list.innerHTML = html;
+  $("#none").classList.toggle("hidden", shownDocs > 0);
+  $("#countTxt").textContent = `${shownDocs} médico${shownDocs === 1 ? "" : "s"} · ${shownClinics} clínica${shownClinics === 1 ? "" : "s"}`;
+  updateProgress();
+}
+
+function clinicHTML(c, docs, q, hiddenN) {
+  const done = c.docs.filter(d => CHECKS[d.id]).length, all = c.docs.length;
+  const allDone = done === all;
+  const name = clinicName(c);
+  let h = `<article class="clinic${allDone ? " all-done" : ""}" data-key="${esc(c.key)}">
+    <div class="chead"><div class="crow">
+      <div class="cname"><h3>${hl(name, q)}<button class="rename" data-act="rename" aria-label="Renomear clínica">✎</button></h3>
+        <div class="city">${esc(c.cities.map(titleCase).join(" · "))}${c.single ? "" : ` · ${all} médicos`}</div></div>
+      <span class="badge" data-badge>${done}/${all}</span>
+    </div>
+    <div class="cphones">${telLinks(c.phones.slice(0, 3))}
+      ${c.single ? "" : `<button class="allbtn" data-act="all">${allDone ? "Desmarcar todos" : "✓ Marcar todos"}</button>`}</div>
+    </div>`;
+  for (const d of docs) h += docHTML(d, q);
+  if (hiddenN) h += `<button class="showall" data-act="showall">Mostrar os outros ${hiddenN} desta clínica</button>`;
+  return h + "</article>";
+}
+
+function docHTML(d, q) {
+  const ts = CHECKS[d.id];
+  const waSet = new Set(d.waPhones);
+  const phones = telLinksDoc(d, waSet);
+  return `<div class="doc${ts ? " done" : ""}" data-id="${esc(d.id)}">
+    <div class="dmain">
+      <button class="chk" data-act="check" role="checkbox" aria-checked="${!!ts}" aria-label="Marcar ${esc(titleCase(d.nome))} como feito">${CHECK_SVG}</button>
+      <button class="dinfo" data-act="toggle">
+        <div class="dname">${hl(titleCase(d.nome), q)}</div>
+        <div class="dsub">${hl(titleCase(d.esp), q)}${d.rda ? " · RDA " + esc(d.rda) : ""}</div>
+        <div class="when" data-when>${ts ? "✓ Feito em " + fmtWhen(ts) : ""}</div>
+      </button>
+      <button class="more" data-act="toggle" aria-label="Ver detalhes">⌄</button>
+    </div>
+    <div class="details">
+      ${phones ? `<div class="label">Telefones</div><div class="phones">${phones}</div>` : ""}
+      ${d.obs ? `<div class="label">Observações fixas</div><div class="obs">${esc(d.obs)}</div>` : ""}
+      ${d.obsMes ? `<div class="label">Observação do mês</div><div class="obs">${esc(d.obsMes)}</div>` : ""}
+      ${d.tel && !d.groupPhones.length ? `<div class="label">Telefone (texto original)</div><div class="obs">${esc(d.tel)}</div>` : ""}
+    </div>
+  </div>`;
+}
+function telLinksDoc(d, waSet) {
+  return d.allPhones.map(p => {
+    let h = `<a class="tel" href="tel:+5551${p}">📞 ${fmtPhone(p)}</a>`;
+    if (waSet.has(p) || (isMobile(p) && !d.groupPhones.includes(p)) || (isMobile(p) && d.waPhones.length === 0))
+      h += `<a class="tel wa" href="https://wa.me/5551${p}" target="_blank" rel="noopener">WhatsApp</a>`;
+    return h;
+  }).join("");
+}
+
+function updateProgress() {
+  const total = DATA ? DATA.doctors.length : 0;
+  const done = DATA ? DATA.doctors.filter(d => CHECKS[d.id]).length : 0;
+  $("#doneN").textContent = done; $("#totalN").textContent = total;
+  $("#barFill").style.width = total ? (100 * done / total) + "%" : "0";
+}
+function refreshClinic(article) {
+  const c = CLINICS.find(x => x.key === article.dataset.key); if (!c) return;
+  const done = c.docs.filter(d => CHECKS[d.id]).length, all = c.docs.length;
+  article.querySelector("[data-badge]").textContent = `${done}/${all}`;
+  article.classList.toggle("all-done", done === all);
+  const b = article.querySelector('[data-act="all"]'); if (b) b.textContent = done === all ? "Desmarcar todos" : "✓ Marcar todos";
+}
+function setDocUI(el, ts) {
+  el.classList.toggle("done", !!ts);
+  el.querySelector(".chk").setAttribute("aria-checked", !!ts);
+  el.querySelector("[data-when]").textContent = ts ? "✓ Feito em " + fmtWhen(ts) : "";
+}
+
+/* ============ Janela de diálogo (substitui confirm/prompt) ============ */
+function ask(msg, buttons, input) {
+  return new Promise(res => {
+    const dlg = $("#dlg"), inp = $("#dlgIn");
+    $("#dlgMsg").textContent = msg;
+    inp.classList.toggle("hidden", input == null);
+    if (input != null) inp.value = input;
+    $("#dlgBtns").innerHTML = buttons.map((b, i) => `<button type="button" data-i="${i}" class="${b.cls || ""}">${esc(b.label)}</button>`).join("");
+    dlg.classList.remove("hidden");
+    (input != null ? inp : $("#dlgBtns").lastElementChild).focus();
+    const done = v => { dlg.classList.add("hidden"); dlg.onclick = null; document.removeEventListener("keydown", key); res(v); };
+    const key = e => {
+      if (e.key === "Escape") done(null);
+      else if (e.key === "Enter" && input != null) done({ v: buttons[buttons.length - 1].v, text: inp.value });
+    };
+    document.addEventListener("keydown", key);
+    dlg.onclick = e => {
+      const b = e.target.closest("button[data-i]");
+      if (b) done({ v: buttons[+b.dataset.i].v, text: inp.value });
+      else if (e.target === dlg) done(null);
+    };
+  });
+}
+
+/* ============ Sincronização com a conta (quando aberto no claude.ai) ============ */
+const RAW = ["id", "rda", "nome", "esp", "cidade", "tel", "wa", "obs", "obsMes"];
+const pack = D => ({ fileName: D.fileName, sheet: D.sheet, loadedAt: D.loadedAt, rows: D.doctors.map(d => RAW.map(k => d[k] ?? "")) });
+const unpack = v => ({ fileName: v.fileName, sheet: v.sheet, loadedAt: v.loadedAt,
+  doctors: (v.rows || []).map(r => Object.fromEntries(RAW.map((k, i) => [k, String(r[i] ?? "")]))) });
+const docId = s => String(s).replace(/[^A-Za-z0-9_\-.~:@+]/g, "_").slice(0, 180) || "_";
+const hasClaude = () => !!(window.claude && typeof window.claude.use === "function");
+let cloud = null, DL = null;
+const queues = new Map();
+function enqueue(key, fn) {
+  const p = (queues.get(key) || Promise.resolve()).then(fn).catch(e => toast("Não foi possível salvar na conta (" + (e?.code || e?.message || "erro") + ")."));
+  queues.set(key, p); return p;
+}
+async function runBatched(tasks, n = 6) {
+  for (let i = 0; i < tasks.length; i += n) await Promise.all(tasks.slice(i, i + n).map(t => t()));
+}
+function setSync(txt, ok) { const el = $("#sync"); el.textContent = txt; el.classList.toggle("ok", !!ok); }
+
+function writeCheck(id) {
+  save(LS.checks, CHECKS);
+  if (!cloud) return Promise.resolve();
+  const ref = cloud.checks.doc(docId(id));
+  return enqueue("c:" + id, () => CHECKS[id] ? ref.set({ id, ts: CHECKS[id] }) : ref.delete());
+}
+function writeName(key) {
+  save(LS.names, NAMES);
+  if (!cloud) return;
+  const ref = cloud.names.doc(docId(key));
+  enqueue("n:" + key, () => NAMES[key] ? ref.set({ key, name: NAMES[key] }) : ref.delete());
+}
+async function writeSheet() {
+  save(LS.data, DATA);
+  if (!cloud) return;
+  try { await cloud.sheet.set(pack(DATA)); }
+  catch (e) { toast("A planilha ficou só neste aparelho (" + (e?.code || "erro") + ")."); }
+}
+function applyChecks(next) {
+  const changed = new Set([...Object.keys(CHECKS), ...Object.keys(next)].filter(k => CHECKS[k] !== next[k]));
+  if (!changed.size) return;
+  CHECKS = next; save(LS.checks, CHECKS);
+  document.querySelectorAll(".doc").forEach(el => { if (changed.has(el.dataset.id)) setDocUI(el, CHECKS[el.dataset.id]); });
+  document.querySelectorAll(".clinic").forEach(refreshClinic);
+  updateProgress();
+}
+
+async function connectCloud() {
+  if (!hasClaude()) { setSync("Marcações salvas só neste aparelho."); return; }
+  setSync("Conectando à sua conta…");
+  claude.use("downloads").then(d => { DL = d; }).catch(() => {});
+  let db = null, user = null, uid = null;
+  try { [db, user] = await Promise.all([claude.use("db"), claude.use("user")]); uid = user ? await user.id() : null; } catch {}
+  if (!db || !uid) { setSync("Marcações salvas só neste aparelho."); return; }
+  const base = "data/users/" + uid;
+  const lists = db.doc(base + "/lists");
+  cloud = { sheet: db.doc(base + "/sheet"), checks: lists.collection("checks"), names: lists.collection("names") };
+  const timer = setTimeout(() => setSync("Sem conexão com a conta por enquanto. As marcações podem estar desatualizadas."), 10000);
+  const ok = snap => { if (!snap.metadata.fromCache) { clearTimeout(timer); setSync("✓ Sincronizado com sua conta (celular e tablet)", true); } };
+  const fail = () => { clearTimeout(timer); cloud = null; setSync("Sincronização indisponível. Marcações salvas só neste aparelho."); };
+  cloud.sheet.onSnapshot(snap => {
+    ok(snap);
+    if (!snap.exists) return;
+    const v = snap.data();
+    if (!DATA || v.loadedAt !== DATA.loadedAt) { DATA = unpack(v); save(LS.data, DATA); init(); }
+  }, fail);
+  cloud.checks.onSnapshot(snap => {
+    ok(snap);
+    const next = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && v.id) next[v.id] = v.ts; }
+    applyChecks(next);
+  }, fail);
+  cloud.names.onSnapshot(snap => {
+    const next = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && v.key) next[v.key] = v.name; }
+    if (JSON.stringify(next) !== JSON.stringify(NAMES)) { NAMES = next; save(LS.names, NAMES); render(); }
+  }, fail);
+}
+
+/* ============ Ações ============ */
+$("#list").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const act = btn.dataset.act, article = btn.closest(".clinic"), docEl = btn.closest(".doc");
+  if (act === "check") {
+    const id = docEl.dataset.id;
+    if (CHECKS[id]) delete CHECKS[id]; else CHECKS[id] = Date.now();
+    setDocUI(docEl, CHECKS[id]); refreshClinic(article); updateProgress();
+    writeCheck(id);
+  } else if (act === "toggle") {
+    docEl.classList.toggle("open");
+  } else if (act === "all") {
+    const c = CLINICS.find(x => x.key === article.dataset.key);
+    const allDone = c.docs.every(d => CHECKS[d.id]);
+    if (allDone) {
+      const r = await ask(`Desmarcar os ${c.docs.length} médicos de "${clinicName(c)}"?`, [{ label: "Cancelar", v: 0 }, { label: "Desmarcar", v: 1, cls: "pri" }]);
+      if (!r || !r.v) return;
+    }
+    const now = Date.now(), ids = [];
+    for (const d of c.docs) {
+      if (allDone) { delete CHECKS[d.id]; ids.push(d.id); }
+      else if (!CHECKS[d.id]) { CHECKS[d.id] = now; ids.push(d.id); }
+    }
+    article.querySelectorAll(".doc").forEach(el => setDocUI(el, CHECKS[el.dataset.id]));
+    refreshClinic(article); updateProgress();
+    runBatched(ids.map(id => () => writeCheck(id)));
+  } else if (act === "showall") {
+    expandedClinics.add(article.dataset.key); render();
+  } else if (act === "rename") {
+    const c = CLINICS.find(x => x.key === article.dataset.key);
+    const r = await ask("Nome da clínica\n(deixe vazio para voltar ao padrão)", [{ label: "Cancelar", v: 0 }, { label: "Salvar", v: 1, cls: "pri" }], NAMES[c.key] || "");
+    if (!r || !r.v) return;
+    const v = r.text.trim();
+    if (v) NAMES[c.key] = v; else delete NAMES[c.key];
+    writeName(c.key); render();
+  }
+});
+
+let qT;
+$("#q").addEventListener("input", e => {
+  query = e.target.value; $("#clearQ").classList.toggle("hidden", !query);
+  expandedClinics.clear(); clearTimeout(qT); qT = setTimeout(render, 120);
+});
+$("#clearQ").addEventListener("click", () => { $("#q").value = ""; query = ""; $("#clearQ").classList.add("hidden"); expandedClinics.clear(); render(); $("#q").focus(); });
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render(); window.scrollTo({ top: 0 });
+}));
+$("#city").addEventListener("change", e => { city = e.target.value; render(); window.scrollTo({ top: 0 }); });
+
+async function clearAllChecks() {
+  const ids = Object.keys(CHECKS);
+  CHECKS = {}; render();
+  await runBatched(ids.map(id => () => writeCheck(id)));
+}
+
+const menu = $("#menu");
+$("#menuBtn").addEventListener("click", e => { e.stopPropagation(); const open = menu.classList.toggle("hidden"); $("#menuBtn").setAttribute("aria-expanded", !open); });
+document.addEventListener("click", e => { if (!menu.contains(e.target)) { menu.classList.add("hidden"); $("#menuBtn").setAttribute("aria-expanded", "false"); } });
+menu.addEventListener("click", async e => {
+  const act = e.target.closest("[data-act]")?.dataset.act; if (!act) return;
+  menu.classList.add("hidden");
+  if (act === "load") $("#file").click();
+  else if (act === "export") exportCSV();
+  else if (act === "expand") {
+    const docs = document.querySelectorAll(".doc"); const anyClosed = [...docs].some(d => !d.classList.contains("open"));
+    docs.forEach(d => d.classList.toggle("open", anyClosed));
+  } else if (act === "reset") {
+    const n = Object.keys(CHECKS).length;
+    if (!n) return toast("Não há marcações.");
+    const r = await ask(`Apagar as ${n} marcações de "feito"?\nIsso não pode ser desfeito.`, [{ label: "Cancelar", v: 0 }, { label: "Apagar", v: 1, cls: "dng" }]);
+    if (r && r.v) { await clearAllChecks(); toast("Marcações apagadas."); }
+  }
+});
+
+$("#loadBtn").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const msg = $("#loadMsg");
+  msg.innerHTML = `<div class="msg">Lendo “${esc(f.name)}”…</div>`;
+  try {
+    const { sheet, doctors } = await parseDoctors(await f.arrayBuffer());
+    const prevN = Object.keys(CHECKS).length;
+    if (DATA && prevN) {
+      const r = await ask(`Nova planilha com ${doctors.length} médicos.\n\nO que fazer com as ${prevN} marcações atuais?`,
+        [{ label: "Começar do zero", v: "zero", cls: "dng" }, { label: "Manter", v: "keep", cls: "pri" }]);
+      if (!r) { msg.innerHTML = ""; return; }
+      if (r.v === "zero") clearAllChecks();
+    }
+    DATA = { fileName: f.name, sheet, loadedAt: Date.now(), doctors };
+    init(); msg.innerHTML = "";
+    toast(`${doctors.length} médicos em ${CLINICS.length} clínicas/consultórios.`);
+    writeSheet();
+  } catch (err) {
+    console.error(err);
+    msg.innerHTML = `<div class="msg err">Não consegui ler a planilha: ${esc(err.message)}</div>`;
+    if (DATA) toast("Erro: " + err.message);
+  }
+});
+
+async function exportCSV() {
+  const rows = [["Clínica", "Cidade", "Médico", "RDA", "Especialidade", "Telefones", "Feito", "Data/hora"]];
+  for (const c of CLINICS) for (const d of c.docs) {
+    const ts = CHECKS[d.id];
+    rows.push([clinicName(c), d.cidade, d.nome, d.rda, d.esp, d.allPhones.map(fmtPhone).join(" / "), ts ? "SIM" : "NÃO", ts ? new Date(ts).toLocaleString("pt-BR") : ""]);
+  }
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const t = new Date(), pad = n => String(n).padStart(2, "0");
+  const filename = `marcacoes-${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}.csv`;
+  if (hasClaude()) {
+    if (!DL) return toast("Exportação indisponível nesta tela.");
+    try { await DL.save({ filename, data: csv }); }
+    catch (err) { if (err?.code !== "declined") toast("Não foi possível exportar (" + (err?.code || "erro") + ")."); }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function init() {
+  if (DATA) {
+    CLINICS = buildClinics(DATA.doctors);
+    const cities = [...new Set(DATA.doctors.map(d => d.cidade).filter(Boolean))].sort(collator.compare);
+    $("#city").innerHTML = '<option value="">Todas as cidades</option>' + cities.map(c => `<option value="${esc(c)}">${esc(titleCase(c))}</option>`).join("");
+    if (!cities.includes(city)) city = "";
+    $("#city").value = city;
+    $("#fileInfo").textContent = `Planilha: ${DATA.fileName} · aba “${DATA.sheet}” · carregada em ${fmtWhen(DATA.loadedAt)}`;
+  }
+  render();
+}
+init();
+connectCloud();
+</script>
+</body>
+</html>
